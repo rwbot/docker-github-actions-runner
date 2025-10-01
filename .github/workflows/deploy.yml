@@ -266,8 +266,8 @@ jobs:
             docker buildx build \
               --file Dockerfile \
               --platform linux/amd64,linux/arm64 \
-              --tag ${{ env.ORG }}/github-runner:latest \
-              --tag ghcr.io/${{ github.repository }}:latest \
+              --tag ${{ env.ORG }}/github-actions-runner-coolify:latest \
+              --tag ghcr.io/${{ github.repository_owner }}/github-actions-runner-coolify:latest \
               --push \
               --pull \
               --cache-from type=gha \
@@ -314,8 +314,8 @@ jobs:
             docker buildx build \
               --file Dockerfile.ubuntu-${{ matrix.release }} \
               --platform linux/amd64,linux/arm64 \
-              --tag ${{ env.ORG }}/github-runner:ubuntu-${{ matrix.release }} \
-              --tag ghcr.io/${{ github.repository }}:ubuntu-${{ matrix.release }} \
+              --tag ${{ env.ORG }}/github-actions-runner-coolify:ubuntu-${{ matrix.release }} \
+              --tag ghcr.io/${{ github.repository_owner }}/github-actions-runner-coolify:ubuntu-${{ matrix.release }} \
               --push \
               --pull \
               --cache-from type=gha \
@@ -362,8 +362,8 @@ jobs:
             docker buildx build \
               --file Dockerfile.debian-${{ matrix.release }} \
               --platform linux/amd64,linux/arm64 \
-              --tag ${{ env.ORG }}/github-runner:debian-${{ matrix.release }} \
-              --tag ghcr.io/${{ github.repository }}:debian-${{ matrix.release }} \
+              --tag ${{ env.ORG }}/github-actions-runner-coolify:debian-${{ matrix.release }} \
+              --tag ghcr.io/${{ github.repository_owner }}/github-actions-runner-coolify:debian-${{ matrix.release }} \
               --push \
               --pull \
               --cache-from type=gha \
