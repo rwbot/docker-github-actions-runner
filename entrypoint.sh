@@ -10,6 +10,7 @@ export -n ACCESS_TOKEN
 export -n RUNNER_TOKEN
 export -n APP_ID
 export -n APP_PRIVATE_KEY
+export -n APP_PRIVATE_KEY_B64
 
 trap_with_arg() {
     func="$1" ; shift
@@ -103,17 +104,23 @@ esac
 
 configure_runner() {
   ARGS=()
-  if [[ -n "${APP_ID}" ]] && [[ -n "${APP_PRIVATE_KEY}" ]] && [[ -n "${APP_LOGIN}" ]]; then
+  if [[ -n "${APP_ID}" ]] && [[ -n "${APP_LOGIN}" ]] && { [[ -n "${APP_PRIVATE_KEY}" ]] || [[ -n "${APP_PRIVATE_KEY_B64}" ]] || [[ -n "${GH_APP_PRIVATE_KEY_B64}" ]]; }; then
     if [[ -n "${ACCESS_TOKEN}" ]] || [[ -n "${RUNNER_TOKEN}" ]]; then
-      echo "ERROR: ACCESS_TOKEN or RUNNER_TOKEN provided but are mutually exclusive with APP_ID, APP_PRIVATE_KEY and APP_LOGIN." >&2
+      echo "ERROR: ACCESS_TOKEN or RUNNER_TOKEN provided but are mutually exclusive with APP_ID, APP_PRIVATE_KEY(_B64) and APP_LOGIN." >&2
       exit 1
     fi
     echo "Obtaining access token for app_id ${APP_ID} and login ${APP_LOGIN}"
     nl="
 "
-    ACCESS_TOKEN=$(APP_ID="${APP_ID}" APP_PRIVATE_KEY="${APP_PRIVATE_KEY//\\n/${nl}}" APP_LOGIN="${APP_LOGIN}" bash /app_token.sh)
-  elif [[ -n "${APP_ID}" ]] || [[ -n "${APP_PRIVATE_KEY}" ]] || [[ -n "${APP_LOGIN}" ]]; then
-    echo "ERROR: All of APP_ID, APP_PRIVATE_KEY and APP_LOGIN must be specified." >&2
+    # Sanitize APP_PRIVATE_KEY to support both literal "\n" sequences and single-line-with-spaces paste
+    _SANITIZED_APP_PRIVATE_KEY="${APP_PRIVATE_KEY//\\n/${nl}}"
+    if [[ "${_SANITIZED_APP_PRIVATE_KEY}" != *$'\n'* ]] && [[ "${_SANITIZED_APP_PRIVATE_KEY}" == *"-----BEGIN "* ]] && [[ "${_SANITIZED_APP_PRIVATE_KEY}" == *"-----END "* ]]; then
+      _SANITIZED_APP_PRIVATE_KEY=$(printf "%s" "${_SANITIZED_APP_PRIVATE_KEY}" \
+        | sed -E $'s/^(-----BEGIN [A-Z ]+-----) /\1\n/; s/ (-----END [A-Z ]+-----)$/\n\1/; s/ /\n/g')
+    fi
+    ACCESS_TOKEN=$(APP_ID="${APP_ID}" APP_PRIVATE_KEY="${_SANITIZED_APP_PRIVATE_KEY}" APP_PRIVATE_KEY_B64="${APP_PRIVATE_KEY_B64:-${GH_APP_PRIVATE_KEY_B64}}" APP_LOGIN="${APP_LOGIN}" bash /app_token.sh)
+  elif [[ -n "${APP_ID}" ]] || [[ -n "${APP_PRIVATE_KEY}" ]] || [[ -n "${APP_PRIVATE_KEY_B64}" ]] || [[ -n "${GH_APP_PRIVATE_KEY_B64}" ]] || [[ -n "${APP_LOGIN}" ]]; then
+    echo "ERROR: APP_ID, APP_LOGIN and one of APP_PRIVATE_KEY or APP_PRIVATE_KEY_B64 (or GH_APP_PRIVATE_KEY_B64) must be specified." >&2
     exit 1
   fi
 
@@ -164,6 +171,7 @@ unset_config_vars() {
   unset ACCESS_TOKEN
   unset APP_ID
   unset APP_PRIVATE_KEY
+  unset APP_PRIVATE_KEY_B64
   unset APP_LOGIN
   unset RUNNER_SCOPE
   unset ORG_NAME
