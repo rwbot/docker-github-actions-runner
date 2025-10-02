@@ -62,8 +62,15 @@ decode_b64_to_file() {
 if [[ -n "${APP_PRIVATE_KEY_B64}" ]]; then
     # Decode base64 into temp file (accept both standard and URL-safe by normalizing -_/ to +/)
     # Normalize URL-safe base64 to standard base64 without using tr (busybox compat)
-    _b64_norm="${APP_PRIVATE_KEY_B64//- /+}"
-    _b64_norm="${_b64_norm//_/\/}"
+    _b64_norm="${APP_PRIVATE_KEY_B64//-/+}"
+    _b64_norm="${_b64_norm//_//}"
+    # Add padding if missing (base64 length must be multiple of 4)
+    _len=${#_b64_norm}
+    _rem=$((_len % 4))
+    if [ ${_rem} -ne 0 ]; then
+      _pad=$((4 - _rem))
+      while [ ${_pad} -gt 0 ]; do _b64_norm="${_b64_norm}="; _pad=$((_pad - 1)); done
+    fi
     if ! decode_b64_to_file "${_b64_norm}" "${_tmp_in}"; then
         echo "ERROR: Failed to decode APP_PRIVATE_KEY_B64" >&2
         exit 1
@@ -77,7 +84,7 @@ else
 fi
 
 # Normalize PEM content in file: strip CR, trim trailing spaces, ensure newline at EOF
-tr -d '\r' <"${_tmp_in}" | sed -E 's/[ \t]+$//' >"${_tmp_in}.norm" && mv "${_tmp_in}.norm" "${_tmp_in}"
+tr -d '\r' <"${_tmp_in}" | sed -E 's/[[:space:]]+$//' >"${_tmp_in}.norm" && mv "${_tmp_in}.norm" "${_tmp_in}"
 if [ "$(tail -c1 "${_tmp_in}" | wc -c | tr -d ' ')" != "0" ]; then printf '\n' >>"${_tmp_in}"; fi
 
 # Strip UTF-8 BOM if present

@@ -115,8 +115,11 @@ configure_runner() {
     # Sanitize APP_PRIVATE_KEY to support both literal "\n" sequences and single-line-with-spaces paste
     _SANITIZED_APP_PRIVATE_KEY="${APP_PRIVATE_KEY//\\n/${nl}}"
     if [[ "${_SANITIZED_APP_PRIVATE_KEY}" != *$'\n'* ]] && [[ "${_SANITIZED_APP_PRIVATE_KEY}" == *"-----BEGIN "* ]] && [[ "${_SANITIZED_APP_PRIVATE_KEY}" == *"-----END "* ]]; then
+      # Convert single-line PEM (headers + body separated by spaces) into multiline
+      # Keep headers intact and split only the body on spaces.
       _SANITIZED_APP_PRIVATE_KEY=$(printf "%s" "${_SANITIZED_APP_PRIVATE_KEY}" \
-        | sed -E $'s/^(-----BEGIN [A-Z ]+-----) /\1\n/; s/ (-----END [A-Z ]+-----)$/\n\1/; s/ /\n/g')
+        | sed -E 's/^(-----BEGIN [A-Z ]+-----) (.*) (-----END [A-Z ]+-----)$/\1\n\2\n\3/' \
+        | awk 'NR==2{gsub(/ +/,"\n")}1')
     fi
     ACCESS_TOKEN=$(APP_ID="${APP_ID}" APP_PRIVATE_KEY="${_SANITIZED_APP_PRIVATE_KEY}" APP_PRIVATE_KEY_B64="${APP_PRIVATE_KEY_B64:-${GH_APP_PRIVATE_KEY_B64}}" APP_LOGIN="${APP_LOGIN}" bash /app_token.sh)
   elif [[ -n "${APP_ID}" ]] || [[ -n "${APP_PRIVATE_KEY}" ]] || [[ -n "${APP_PRIVATE_KEY_B64}" ]] || [[ -n "${GH_APP_PRIVATE_KEY_B64}" ]] || [[ -n "${APP_LOGIN}" ]]; then
